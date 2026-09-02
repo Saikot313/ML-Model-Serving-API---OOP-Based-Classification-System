@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Diagnostic Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0e14;
+    --sidebar: #0e1219;
+    --surface: #11151d;
+    --surface-raised: #161b25;
+    --border: #1f2530;
+    --border-bright: #2c3441;
+    --text: #d8dee9;
+    --text-dim: #6b7688;
+    --text-faint: #454e5f;
+    --accent: #34d1a6;
+    --accent-dim: rgba(52, 209, 166, 0.12);
+    --danger: #e5626b;
+    --danger-dim: rgba(229, 98, 107, 0.12);
+    --mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --sans: 'IBM Plex Sans', system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    background-image:
+      linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+    background-size: 28px 28px;
+    color: var(--text);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .shell {
+    display: grid;
+    grid-template-columns: 216px 1fr;
+    min-height: 100vh;
+  }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar {
+    background: var(--sidebar);
+    border-right: 1px solid var(--border);
+    padding: 20px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 0 4px;
+  }
+  .brand-mark {
+    width: 18px; height: 18px;
+    border: 1.5px solid var(--accent);
+    border-radius: 4px;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .brand-mark::after {
+    content: '';
+    position: absolute;
+    top: 4px; left: 4px; right: 4px; bottom: 4px;
+    background: var(--accent);
+    border-radius: 1px;
+  }
+  .brand-name {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text);
+  }
+
+  .nav-section-label {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    padding: 0 8px;
+    margin-bottom: 6px;
+  }
+  .nav-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 8px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    color: var(--text-dim);
+    cursor: default;
+  }
+  .nav-item .num { font-family: var(--mono); font-size: 10px; color: var(--text-faint); }
+  .nav-item.active {
+    background: var(--surface-raised);
+    color: var(--text);
+    border: 1px solid var(--border-bright);
+  }
+  .nav-item.active .num { color: var(--accent); }
+
+  .sidebar-footer {
+    margin-top: auto;
+    padding: 10px 8px;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-faint);
+    line-height: 1.6;
+  }
+
+  /* ---------- Main ---------- */
+  .main { padding: 20px 26px 40px; min-width: 0; }
+
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 22px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .topbar h1 {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+  .topbar .desc { font-size: 12px; color: var(--text-dim); margin: 3px 0 0; }
+  .topbar-right { display: flex; align-items: center; gap: 14px; }
+  .clock { font-family: var(--mono); font-size: 11px; color: var(--text-faint); }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 5px 10px;
+    border-radius: 5px;
+    border: 1px solid var(--border-bright);
+    color: var(--text-dim);
+  }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint); }
+  .status-pill.ready { color: var(--accent); border-color: rgba(52,209,166,0.3); }
+  .status-pill.ready .dot { background: var(--accent); }
+
+  /* ---------- Grid layout ---------- */
+  .dash-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .span-2 { grid-column: 1 / -1; }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+  }
+  .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .panel-head h2 { font-size: 12.5px; font-weight: 600; margin: 0; }
+  .panel-head .idx { font-family: var(--mono); font-size: 10px; color: var(--text-faint); }
+  .panel-body { padding: 16px; flex: 1; }
+  .panel-note { font-size: 12px; color: var(--text-dim); margin: 0 0 14px; line-height: 1.55; }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    font-family: var(--sans);
+    font-weight: 600;
+    font-size: 12.5px;
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #06231b; }
+  .btn-primary:hover:not(:disabled) { background: #29c298; }
+  .btn-ghost { background: var(--surface-raised); color: var(--text); border-color: var(--border-bright); }
+  .btn-ghost:hover:not(:disabled) { background: #1b212c; }
+  .spinner {
+    width: 11px; height: 11px; border-radius: 50%;
+    border: 2px solid rgba(6,35,27,0.3); border-top-color: #06231b;
+    animation: spin 0.6s linear infinite; display: none;
+  }
+  .btn-ghost .spinner { border-color: rgba(216,222,233,0.25); border-top-color: var(--text); }
+  .btn.loading .spinner { display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- Metrics ---------- */
+  .metrics-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+  .metric-card { background: var(--surface-raised); border: 1px solid var(--border); border-radius: 6px; padding: 12px; }
+  .metric-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); margin: 0 0 7px; }
+  .metric-value { font-family: var(--mono); font-size: 20px; font-weight: 600; color: var(--accent); margin: 0 0 7px; }
+  .meter { height: 3px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .meter-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.9s cubic-bezier(.2,.8,.2,1); }
+  .metrics-empty { font-family: var(--mono); font-size: 11.5px; color: var(--text-faint); padding: 16px 0; text-align: center; border: 1px dashed var(--border); border-radius: 6px; margin-top: 16px; }
+
+  /* ---------- Spectrogram ---------- */
+  .spectrogram {
+    position: relative;
+    height: 72px;
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 8px 0;
+    overflow: hidden;
+  }
+  .spectrogram .bar { flex: 1; background: #232b3a; border-radius: 2px 2px 0 0; height: 6%; transition: height 0.5s ease, background 0.4s ease; }
+  .spectrogram.state-benign .bar { background: linear-gradient(180deg, var(--accent), rgba(52,209,166,0.2)); }
+  .spectrogram.state-malignant .bar { background: linear-gradient(180deg, var(--danger), rgba(229,98,107,0.2)); }
+  .scan-line { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text); opacity: 0; }
+  .scan-line.active { opacity: 0.6; animation: scan 0.9s ease-in-out; }
+  @keyframes scan { 0% { left: 0%; opacity: 0.85; } 100% { left: 100%; opacity: 0; } }
+  .spectrogram-caption { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 9.5px; color: var(--text-faint); margin: 6px 0 14px; }
+
+  /* ---------- Result readout ---------- */
+  .readout { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-raised); flex-wrap: wrap; }
+  .readout-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); margin: 0 0 5px; }
+  .readout-class { font-size: 17px; font-weight: 700; margin: 0; }
+  .readout-class.benign { color: var(--accent); }
+  .readout-class.malignant { color: var(--danger); }
+  .confidence-track { width: 140px; height: 6px; border-radius: 6px; background: var(--border); overflow: hidden; }
+  .confidence-fill { height: 100%; border-radius: 6px; width: 0%; transition: width 0.7s ease; }
+  .confidence-fill.benign { background: var(--accent); }
+  .confidence-fill.malignant { background: var(--danger); }
+  .confidence-value { font-family: var(--mono); font-size: 11px; color: var(--text-dim); margin-top: 5px; text-align: right; }
+  .readout-placeholder { font-family: var(--mono); font-size: 11.5px; color: var(--text-faint); text-align: center; padding: 16px 0; width: 100%; }
+
+  /* ---------- Log ---------- */
+  .log-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; }
+  .log-table thead th {
+    text-align: left; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--text-faint); font-weight: 500; padding: 0 0 8px; border-bottom: 1px solid var(--border);
+  }
+  .log-table tbody td { padding: 8px 0; border-bottom: 1px solid var(--border); color: var(--text-dim); }
+  .log-table tbody tr:last-child td { border-bottom: none; }
+  .tag { font-weight: 600; padding: 2px 7px; border-radius: 4px; font-size: 10.5px; }
+  .tag.benign { color: var(--accent); background: var(--accent-dim); }
+  .tag.malignant { color: var(--danger); background: var(--danger-dim); }
+  .log-empty { font-family: var(--mono); font-size: 11.5px; color: var(--text-faint); text-align: center; padding: 20px 0; }
+
+  @media (max-width: 880px) {
+    .shell { grid-template-columns: 1fr; }
+    .sidebar { flex-direction: row; align-items: center; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    .nav-section-label, .sidebar-footer { display: none; }
+    .dash-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <div class="shell">
+
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark"></div>
+        <div class="brand-name">DIAG//CONSOLE</div>
+      </div>
+
+      <div>
+        <div class="nav-section-label">Pipeline</div>
+        <ul class="nav-list">
+          <li class="nav-item active"><span class="num">01</span> Model Training</li>
+          <li class="nav-item"><span class="num">02</span> Prediction</li>
+          <li class="nav-item"><span class="num">03</span> Activity Log</li>
+        </ul>
+      </div>
+
+      <div class="sidebar-footer">
+        dataset: wisconsin-bc<br>
+        model: random-forest<br>
+        samples: 569 · features: 30
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div>
+          <h1>Breast Cancer Diagnostic Model</h1>
+          <p class="desc">RandomForest classifier served over REST · FastAPI + scikit-learn + SQLite</p>
+        </div>
+        <div class="topbar-right">
+          <span id="statusPill" class="status-pill"><span class="dot"></span><span id="statusText">checking</span></span>
+          <span class="clock" id="clock">--:--:--</span>
+        </div>
+      </div>
+
+      <div class="dash-grid">
+
+        <!-- Training panel -->
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Model Training</h2>
+            <span class="idx">01</span>
+          </div>
+          <div class="panel-body">
+            <p class="panel-note">80/20 train-test split, evaluated on the held-out set. Re-running retrains from scratch.</p>
+            <button id="trainBtn" class="btn btn-primary">
+              <span class="spinner"></span>
+              <span>Train Model</span>
+            </button>
+
+            <div id="metricsEmpty" class="metrics-empty">no metrics — train to populate</div>
+            <div id="metricsRow" class="metrics-row" style="display:none">
+              <div class="metric-card">
+                <p class="metric-label">Accuracy</p>
+                <p class="metric-value" id="metricAccuracy">0.00</p>
+                <div class="meter"><div class="meter-fill" id="meterAccuracy"></div></div>
+              </div>
+              <div class="metric-card">
+                <p class="metric-label">F1</p>
+                <p class="metric-value" id="metricF1">0.00</p>
+                <div class="meter"><div class="meter-fill" id="meterF1"></div></div>
+              </div>
+              <div class="metric-card">
+                <p class="metric-label">ROC-AUC</p>
+                <p class="metric-value" id="metricAuc">0.00</p>
+                <div class="meter"><div class="meter-fill" id="meterAuc"></div></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Prediction panel -->
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Run Diagnostic</h2>
+            <span class="idx">02</span>
+          </div>
+          <div class="panel-body">
+            <p class="panel-note">Sends a 30-feature sample to <code>POST /predict</code>. Strip plots relative magnitude per feature.</p>
+
+            <div class="spectrogram" id="spectrogram">
+              <div class="scan-line" id="scanLine"></div>
+            </div>
+            <div class="spectrogram-caption"><span>f1</span><span>f30</span></div>
+
+            <button id="predictBtn" class="btn btn-ghost">
+              <span class="spinner"></span>
+              <span>Run Diagnostic</span>
+            </button>
+
+            <div style="height:14px"></div>
+
+            <div id="readoutPlaceholder" class="readout">
+              <p class="readout-placeholder">no result yet</p>
+            </div>
+            <div id="readout" class="readout" style="display:none">
+              <div>
+                <p class="readout-label">Classification</p>
+                <p class="readout-class" id="readoutClass">—</p>
+              </div>
+              <div>
+                <div class="confidence-track"><div class="confidence-fill" id="confidenceFill"></div></div>
+                <div class="confidence-value" id="confidenceValue">0%</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Log panel -->
+        <section class="panel span-2">
+          <div class="panel-head">
+            <h2>Activity Log</h2>
+            <span class="idx">03</span>
+          </div>
+          <div class="panel-body">
+            <div id="logEmpty" class="log-empty">no predictions logged yet</div>
+            <table class="log-table" id="logTable" style="display:none">
+              <thead><tr><th>Time (UTC)</th><th>Classification</th><th style="text-align:right">Confidence</th></tr></thead>
+              <tbody id="logBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+<script>
+const API = "";
+const NUM_BARS = 30;
+let featureNames = [];
+
+function tickClock() {
+  document.getElementById("clock").textContent = new Date().toISOString().slice(11, 19) + " UTC";
+}
+setInterval(tickClock, 1000);
+tickClock();
+
+const spectrogramEl = document.getElementById("spectrogram");
+const scanLine = document.getElementById("scanLine");
+
+function buildBars() {
+  spectrogramEl.querySelectorAll(".bar").forEach(b => b.remove());
+  for (let i = 0; i < NUM_BARS; i++) {
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    spectrogramEl.appendChild(bar);
+  }
+}
+buildBars();
+
+function animateSpectrogram(values, cssState) {
+  spectrogramEl.classList.remove("state-benign", "state-malignant");
+  spectrogramEl.classList.add(cssState);
+  scanLine.classList.remove("active");
+  void scanLine.offsetWidth;
+  scanLine.classList.add("active");
+
+  const bars = spectrogramEl.querySelectorAll(".bar");
+  const max = Math.max(...values, 1);
+  bars.forEach((bar, i) => {
+    const pct = Math.min(100, Math.max(6, (values[i] / max) * 100));
+    setTimeout(() => { bar.style.height = pct + "%"; }, i * 10);
+  });
+}
+
+async function refreshStatus() {
+  const res = await fetch(`${API}/health`);
+  const data = await res.json();
+  const pill = document.getElementById("statusPill");
+  const text = document.getElementById("statusText");
+  if (data.trained) {
+    pill.classList.add("ready");
+    text.textContent = "model ready";
+  } else {
+    pill.classList.remove("ready");
+    text.textContent = "awaiting training";
+  }
+  return data.trained;
+}
+
+function renderMetrics(m) {
+  document.getElementById("metricsEmpty").style.display = "none";
+  document.getElementById("metricsRow").style.display = "grid";
+  document.getElementById("metricAccuracy").textContent = m.accuracy.toFixed(4);
+  document.getElementById("metricF1").textContent = m.f1_score.toFixed(4);
+  document.getElementById("metricAuc").textContent = m.roc_auc.toFixed(4);
+  requestAnimationFrame(() => {
+    document.getElementById("meterAccuracy").style.width = (m.accuracy * 100) + "%";
+    document.getElementById("meterF1").style.width = (m.f1_score * 100) + "%";
+    document.getElementById("meterAuc").style.width = (m.roc_auc * 100) + "%";
+  });
+}
+
+document.getElementById("trainBtn").addEventListener("click", async () => {
+  const btn = document.getElementById("trainBtn");
+  btn.classList.add("loading");
+  btn.disabled = true;
+  try {
+    const res = await fetch(`${API}/train`, { method: "POST" });
+    const data = await res.json();
+    renderMetrics(data.metrics);
+    await refreshStatus();
+  } catch (e) {
+    alert("Training failed: " + e);
+  } finally {
+    btn.classList.remove("loading");
+    btn.disabled = false;
+  }
+});
+
+async function loadMetadata() {
+  const res = await fetch(`${API}/metadata`);
+  if (!res.ok) return null;
+  return res.json();
+}
+
+document.getElementById("predictBtn").addEventListener("click", async () => {
+  const btn = document.getElementById("predictBtn");
+  const meta = await loadMetadata();
+  if (!meta) { alert("Train the model first."); return; }
+  featureNames = meta.feature_names;
+
+  btn.classList.add("loading");
+  btn.disabled = true;
+
+  const values = featureNames.map(() => Math.random() * 20 + 1);
+  const features = {};
+  featureNames.forEach((name, i) => { features[name] = values[i]; });
+
+  try {
+    const res = await fetch(`${API}/predict`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ features }),
+    });
+    const data = await res.json();
+
+    const isBenign = data.predicted_class.toLowerCase().includes("benign");
+    animateSpectrogram(values, isBenign ? "state-benign" : "state-malignant");
+
+    document.getElementById("readoutPlaceholder").style.display = "none";
+    const readout = document.getElementById("readout");
+    readout.style.display = "flex";
+
+    const classEl = document.getElementById("readoutClass");
+    classEl.textContent = data.predicted_class.toUpperCase();
+    classEl.className = "readout-class " + (isBenign ? "benign" : "malignant");
+
+    const fill = document.getElementById("confidenceFill");
+    fill.className = "confidence-fill " + (isBenign ? "benign" : "malignant");
+    requestAnimationFrame(() => { fill.style.width = (data.confidence * 100) + "%"; });
+    document.getElementById("confidenceValue").textContent = (data.confidence * 100).toFixed(1) + "% confidence";
+
+    loadHistory();
+  } catch (e) {
+    alert("Prediction failed: " + e);
+  } finally {
+    btn.classList.remove("loading");
+    btn.disabled = false;
+  }
+});
+
+async function loadHistory() {
+  const res = await fetch(`${API}/history`);
+  const data = await res.json();
+  const table = document.getElementById("logTable");
+  const body = document.getElementById("logBody");
+  const empty = document.getElementById("logEmpty");
+
+  if (!data.length) {
+    empty.style.display = "block";
+    table.style.display = "none";
+    return;
+  }
+  empty.style.display = "none";
+  table.style.display = "table";
+
+  body.innerHTML = data.map(row => {
+    const isBenign = row.predicted_class.toLowerCase().includes("benign");
+    const time = row.timestamp.slice(11, 19);
+    return `<tr>
+      <td>${time}</td>
+      <td><span class="tag ${isBenign ? 'benign' : 'malignant'}">${row.predicted_class.toUpperCase()}</span></td>
+      <td style="text-align:right">${(row.confidence * 100).toFixed(1)}%</td>
+    </tr>`;
+  }).join("");
+}
+
+(async function init() {
+  const trained = await refreshStatus();
+  if (trained) {
+    const meta = await loadMetadata();
+    if (meta) renderMetrics(meta.metrics);
+  }
+  loadHistory();
+})();
+</script>
+</body>
+</html>
