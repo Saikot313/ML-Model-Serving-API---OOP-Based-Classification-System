@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # ML Model Serving API
 
 An OOP-designed, tested, containerized REST API that serves a scikit-learn
@@ -95,3 +96,7 @@ Then open http://localhost:8000
   project runs immediately on any machine.
 - On first run, click "Train Model" once. The model is saved to `models/`
   and auto-loaded on the next server restart.
+=======
+# ML-Model-Serving-API---OOP-Based-Classification-System
+OOP-based ML model serving API with FastAPI, pytest test suite, SQLite logging, and a real-time HTML/CSS/JS dashboard. Dockerized for deployment.
+>>>>>>> afdecf988f40d85587119539059a158b42e43efb
